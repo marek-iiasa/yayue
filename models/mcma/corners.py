@@ -234,9 +234,11 @@ class Triangle:
             f'{self.n_pts} corners are too few to span a {self.n_crit - 1}-dim facet.'
         if self.verb > 1:
             # print(f'Triangle: {self.n_pts} corners x {self.n_crit} criteria (scale {self.scale}):')
-            print(f'Triangle: {self.n_pts} corners x {self.n_crit}:')
+            # print(f'Triangle: {self.n_pts} corners x {self.n_crit}:')
+            print(f'Triangles defined by {self.n_pts} vertices:')
             for i, row in enumerate(self.pts):
                 print(f'  vertex {i} (sol_id {self.sol_ids[i]}): {np.round(row, 1)}')
+            pass
 
     def triangulate(self, max_edge=None, keep_flat=False):
         """Triangulate the corners (any number >= 3) on the 2-dim Pareto surface (n_crit = 3 only).
@@ -333,14 +335,14 @@ class Triangle:
         self.edge_tris = np.array(e_tris, dtype=int).reshape(-1, 2)
         self.edge_len = np.abs(self.pts[self.edges[:, 0]] - self.pts[self.edges[:, 1]]).max(axis=1)
         if self.verb > 1:  # printed here, as triangles list their edge ids
-            print(f'Triangle: {self.n_tri()} triangles on {self.n_pts} corners:')
+            print(f'Triangles: {self.n_tri()} triangles on {self.n_pts} corners:')
             for i in range(self.n_tri()):
                 _, e_ids, is_flat, sids = self.tri(i)
                 print(f'  triangle {i}: sol_ids {sids}, edges {e_ids}{"  (flat)" if is_flat else ""}')
-            print(f'Triangle: {self.n_edges()} edges ({len(self.shared_edges())} shared):')
+            print(f'Edges of triangles: {self.n_edges()} edges ({len(self.shared_edges())} shared):')
             for j in range(self.n_edges()):
                 _, tris, length, sids = self.edge(j)
-                print(f'  edge {j}: sol_ids {sids}, triangles {tris}, Chebyshev length {length:.1f}')
+                print(f'  edge {j}: sol_ids {sids}, triangles {tris}, length {length:.1f}')
 
     # --- interface for other parts of the code ---
     def n_tri(self):

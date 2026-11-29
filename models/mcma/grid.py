@@ -146,6 +146,14 @@ class Grid:     # representation of the neighbors
         pair = self.sortPair(pair)      # the done-dict is hashed by ordered sol-ids
         return (pair[0], pair[1]) in self.done.keys()
 
+    def get_ray(self, anch0, anch1):   # return the ray object defined by the two anchors
+        for r in self.rays0:
+            if r.anch0 == anch0 and r.anch1 == anch1:
+                return r
+            if r.anch0 == anch1 and r.anch1 == anch0:
+                return r
+        raise Exception(f'Grid::get_ray() - ray not found for anchors {anch0} and {anch1}')
+
     def distances(self):
         # assembly distances stored in rays0 (envelope) and rays1 (inside envelope)
         dist0 = []      # distances between neighbors in the envelope
@@ -165,7 +173,7 @@ class Grid:     # representation of the neighbors
         # raise Exception(f'Grid::distances() - not implemented.')
     # end of helpers
 
-    def wFlow(self):
+    def wFlow(self):        # wflow of the grid
         if self.stage == -1:    # called from the ctor,  create rays defined by PF corners
             self.stage = 0
             self.rays = self.rays0
@@ -210,60 +218,100 @@ class Grid:     # representation of the neighbors
 
         print('\nFilling the PF envelope.')
         # select a pair of rays0 having the same anchor
-        idBase = self.corners.s_corners[0]  # take sol_id of the first corner
-        r0 = None
-        r1 = None
-        for seq, r in enumerate(self.rays0):
-            found = None
-            if r.anch0 == idBase:
-                found = [seq, 0]
-            elif r.anch1 == idBase:
-                found = [seq, 1]
-            if found is not None:
-                if r0 is None:
-                    r0 = found
-                elif r1 is None:
-                    r1 = found
-                if r1 is not None:
-                    break
-        pass
-        assert r1 is not None, f'Grid::mkRays1(): cannot find two rays0 for {idBase = }'
-        # print(f'rays for {idBase = }: {r0 = }, {r1 = }')
+        if self.is_trian:
+            n_tri = self.triang.n_tri()
+            for i in range(n_tri):
+                tri = self.triang.tri(i)
+                sol_id = tri[3]   # sol_ids of the triangle's vertices
+                edge_id = tri[1]    # ids of edges
+                edges = []
+                for j in edge_id:
+                    edgeAll = self.triang.edge(j)
+                    edge = [edgeAll[3], edgeAll[2]]   # sol_ids of the edge's vertices, length
+                    edges.append(edge)   # sol_ids of the edge's vertices
+                    pass
+                pass
+                # select shortest edge
+                seq_shortest = 0
+                len_shortest = edges[0][1]
+                for j in range(1, len(edges)):
+                    if edges[j][1] < len_shortest:
+                        seq_shortest = j
+                        len_shortest = edges[j][1]
+                print(f'shortest edge of triangle {i}: edge_seq {seq_shortest}, length {len_shortest:.1f}')
+                pair = []
+                for j in range(0, len(edges)):
+                    if j != seq_shortest:
+                        pair.append(edges[j][0])
 
-        # check which points/sols need to be skipped in order to have pairs of points belonging to each ray
-        base0 = self.rays0[r0[0]]
-        # noinspection PyTypeChecker
-        base1 = self.rays0[r1[0]]   # supressed (misleading?) warning (copied below); see similar stmt just above
-        # Unexpected type(s):(type[NoneType[Any]])Possible type(s):(SupportsIndex)(slice)
-        nSol0 =  len(base0.idSols)
-        nSol1 =  len(base1.idSols)
-        # todo: add handling different numbers of sols, as well as different anchors, test on benson, gap 30 (DONE)
-        # assert nSol0 == nSol1, f'Grid::mkRays1(): different number of solutions ({nSol0=}, {nSol1=}) not handled yet.'
-        assert r0[1] == r1[1], f'Grid::mkRays1(): different ray anchors ({r0[1]=}, {r1[1]=}) not handled yet.'
-        # print('The two base-rays')
-        # base0.info()
-        # base1.info()
-        nSkip = abs(nSol0 - nSol1)
-        skip0 = nSol0 > nSol1
-        skip1 = nSol0 < nSol1
-        print(f'Base-rays: {nSol0 = }, {nSol1 = }, skipping {nSkip} sols in {skip0 = }, {skip1 = } closest to the base')
-
-        # generate rays1 for each pair, exclude anchors of rays0
-        self.rays = self.rays1
-        for i in range(1, min(nSol0, nSol1) - 1):    # ignore first and last sol
-            if skip0:
-                an0 = base0.idSorted[i + nSkip]
-            else:
-                an0 = base0.idSorted[i]
-            if skip1:
-                an1 = base1.idSorted[i + nSkip]
-            else:
-                an1 = base1.idSorted[i]
-            nRay = self.aRay(self, i - 1, an0, an1)
-            # print(f'Ray[{i-1}]: {an0 = }, {an1 = }')
-            nRay.info()
-            self.rays.append(nRay)
+                # build rays on the other two edges of the triangle
+                base0 = pair[0][0]  # sol_id of the common 
+                if base0 not in pair[1]:
+                    base0 = pair[0][1]
+                    assert base0 in pair[1], f'Grid::mkRays1(): cannot find common anchor for the pair of edges: {pair[0]} and {pair[1]}'
+                print(f'Selected pair of edges_id: ({pair[0]}, {pair[1]}), base anchor: {base0}')
+                ray0 = self.get_ray(pair[0][0], pair[0][1])
+                ray1 = self.get_ray(pair[1][0], pair[1][1])
+                # sort solutions in each ray by decreasing distance (most distant first) from the base anchor
+                pass
+                pass
+                pass
             pass
+        else:       # old code below; works for only one triangle
+            idBase = self.corners.s_corners[0]  # take sol_id of the first corner
+            r0 = None
+            r1 = None
+            for seq, r in enumerate(self.rays0):
+                found = None
+                if r.anch0 == idBase:
+                    found = [seq, 0]
+                elif r.anch1 == idBase:
+                    found = [seq, 1]
+                if found is not None:
+                    if r0 is None:
+                        r0 = found
+                    elif r1 is None:
+                        r1 = found
+                    if r1 is not None:
+                        break
+            pass
+            assert r1 is not None, f'Grid::mkRays1(): cannot find two rays0 for {idBase = }'
+            # print(f'rays for {idBase = }: {r0 = }, {r1 = }')
+
+            # check which points/sols need to be skipped in order to have pairs of points belonging to each ray
+            base0 = self.rays0[r0[0]]
+            # noinspection PyTypeChecker
+            base1 = self.rays0[r1[0]]   # supressed (misleading?) warning (copied below); see similar stmt just above
+            # Unexpected type(s):(type[NoneType[Any]])Possible type(s):(SupportsIndex)(slice)
+            nSol0 =  len(base0.idSols)
+            nSol1 =  len(base1.idSols)
+            # todo: add handling different numbers of sols, as well as different anchors, test on benson, gap 30 (DONE)
+            # assert nSol0 == nSol1, f'Grid::mkRays1(): different number of solutions ({nSol0=}, {nSol1=}) not handled yet.'
+            assert r0[1] == r1[1], f'Grid::mkRays1(): different ray anchors ({r0[1]=}, {r1[1]=}) not handled yet.'
+            # print('The two base-rays')
+            # base0.info()
+            # base1.info()
+            nSkip = abs(nSol0 - nSol1)
+            skip0 = nSol0 > nSol1
+            skip1 = nSol0 < nSol1
+            print(f'Base-rays: {nSol0 = }, {nSol1 = }, skipping {nSkip} sols in {skip0 = }, {skip1 = } closest to the base')
+
+            # generate rays1 for each pair, exclude anchors of rays0
+            self.rays = self.rays1
+            for i in range(1, min(nSol0, nSol1) - 1):    # ignore first and last sol
+                if skip0:
+                    an0 = base0.idSorted[i + nSkip]
+                else:
+                    an0 = base0.idSorted[i]
+                if skip1:
+                    an1 = base1.idSorted[i + nSkip]
+                else:
+                    an1 = base1.idSorted[i]
+                nRay = self.aRay(self, i - 1, an0, an1)
+                # print(f'Ray[{i-1}]: {an0 = }, {an1 = }')
+                nRay.info()
+                self.rays.append(nRay)
+                pass
         pass
         print(f'Grid::mkRays1(): {len(self.rays)} rays generated for stage {self.stage}.')
 
