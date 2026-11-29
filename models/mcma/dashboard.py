@@ -30,8 +30,8 @@ import plotly
 import plotly.graph_objects as go
 import yaml
 
-__all__ = ['Dashboard', 'write_plotlyjs', 'prepare_plotlyjs', 'plotlyjs_version', 'subtitle', 'DASHBOARD',
-           'PLOTLYJS_DEFAULT']
+__all__ = ['Dashboard', 'write_plotlyjs', 'prepare_plotlyjs', 'plotlyjs_version', 'subtitle', 'run_title',
+           'DASHBOARD', 'PLOTLYJS_DEFAULT']
 
 DASHBOARD = 'dashboard.html'
 PLOTLYJS = 'plotly.min.js'
@@ -130,6 +130,18 @@ def subtitle(cfg):
     if cfg.get('expand'):
         sub.append(f'expand ({cfg.get("expandMode") or "cert"})')
     return ', '.join(sub)
+
+
+def run_title(ana_dir, res_dir):
+    """Title of a run: path of the results dir relative to the parent of the analysis folder, e.g.
+    'xejor26/pipa/env20T1' (resDir: pipa/, run_id: env20T1/) or 'alves10er' (resDir: ./).
+    Results outside the analysis folder: the name of the analysis folder."""
+    ana = Path(ana_dir).resolve()
+    try:
+        rel = Path(os.path.relpath(Path(res_dir).resolve(), ana.parent)).as_posix()
+    except ValueError:      # e.g. another drive on Windows
+        return ana.name
+    return ana.name if rel == '.' or rel.startswith('..') or not rel.startswith(ana.name) else rel
 
 
 def results_dir(ana_dir, cfg=None):
@@ -266,7 +278,7 @@ class Dashboard:
             u, n = payoff.get(name, (None, None))
             crit.append({'name': name, 'sense': sense, 'utopia': u, 'nadir': n})
         df = pd.read_csv(f_pf)
-        return cls(df, crit, title=title or ana_dir.resolve().name, subtitle=subtitle(cfg), out_dir=res)
+        return cls(df, crit, title=title or run_title(ana_dir, res), subtitle=subtitle(cfg), out_dir=res)
 
     # ----------------------------------------------------------------------------------- figures
     def _hover(self):

@@ -178,12 +178,13 @@ class Report:
 
     def dashboard(self):    # HTML dashboard of the solutions stored in parFront.csv; a failure is only reported
         try:
-            from .dashboard import Dashboard, prepare_plotlyjs, subtitle, DASHBOARD, PLOTLYJS_DEFAULT
+            from .dashboard import Dashboard, prepare_plotlyjs, subtitle, run_title, DASHBOARD, PLOTLYJS_DEFAULT
             df = pd.read_csv(self.f_pareto)     # as stored (df_sol has the criteria values formatted as strings)
             crit = [{'name': cr.name, 'sense': 'min' if cr.mult < 0 else 'max', 'utopia': cr.utopia,
                      'nadir': cr.nadir} for cr in self.mc.cr]
             js = prepare_plotlyjs(self.mc.opt('dashboardJs', PLOTLYJS_DEFAULT))
-            dash = Dashboard(df, crit, title=os.path.basename(os.getcwd()), subtitle=subtitle(self.cfg))
+            title = run_title(os.getcwd(), self.rep_dir)   # e.g. anaDir/resDir/run_id
+            dash = Dashboard(df, crit, title=title, subtitle=subtitle(self.cfg))
             f_name = dash.write(f'{self.rep_dir}{DASHBOARD}', plotlyjs=js)
             print(f'Dashboard of {len(dash.df)} solutions is stored in "{f_name}".')
         except Exception as e:  # the analysis results are already stored, the dashboard is optional
