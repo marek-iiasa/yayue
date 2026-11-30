@@ -20,6 +20,7 @@ class Grid:     # representation of the neighbors
             self.anch1 = max(anch0, anch1)      # id of the corresponding solution defining another corner of the ray
             self.idSols = []        # ids of sols belonging to the ray
             self.idSorted = []      # sorted (by the distance to anch0) ids of sols belonging to the ray
+            self.idSorted2 = []     # solsId sorted (by decreasing distance to a base); opposite anchor first
             self.sols = grid.sols   # solutions (objects)
             self.neighDist = []     # distances between neighbors
             self.gap = grid.gap
@@ -32,6 +33,7 @@ class Grid:     # representation of the neighbors
             print(f'Ray[{self.seq}]: anch0 = {self.anch0}, anch1 = {self.anch1}, nSols = {len(self.idSols)}')
             print(f'\tidSols: {self.idSols}')
             print(f'\tidSorted: {self.idSorted}')
+            print(f'\tidSorted2: {self.idSorted2}')
             pass
 
         def getSol(self, idSol):  # return the L^inf distance between the sol-pairs
@@ -40,6 +42,17 @@ class Grid:     # representation of the neighbors
                    return s
             # raise Exception(f'Grid::getSol() - solution with id {id} not found.')
             raise Exception(f'Grid::getSol() - solution with itr_id {idSol} not found.')
+
+        def sortSol(self, base):  # sort idSols by decreasing dist. from base-solution
+            dist = []   # distances from the base, used for sorting sols
+            self.idSorted2 = []     # the edge can be processed again for another triangle
+            for idS in self.idSols:
+                di = self.dist(base, idS)
+                dist.append([idS, di])
+            dist.sort(key=itemgetter(1), reverse = True)    # sort sols in descending distance from the base
+            for idS in dist:
+                self.idSorted2.append(idS[0])   # idS = [idSol, dist]
+            pass
 
         def dist(self, id1, id2):  # return the L^inf distance between the sol-pairs
             p1 = self.getSol(id1)
@@ -219,8 +232,9 @@ class Grid:     # representation of the neighbors
         print('\nFilling the PF envelope.')
         # select a pair of rays0 having the same anchor
         if self.is_trian:
+            edgeSeq = 0
             n_tri = self.triang.n_tri()
-            for i in range(n_tri):
+            for i in range(n_tri):      # loop on triangles
                 tri = self.triang.tri(i)
                 sol_id = tri[3]   # sol_ids of the triangle's vertices
                 edge_id = tri[1]    # ids of edges
@@ -250,13 +264,82 @@ class Grid:     # representation of the neighbors
                     base0 = pair[0][1]
                     assert base0 in pair[1], f'Grid::mkRays1(): cannot find common anchor for the pair of edges: {pair[0]} and {pair[1]}'
                 print(f'Selected pair of edges_id: ({pair[0]}, {pair[1]}), base anchor: {base0}')
-                ray0 = self.get_ray(pair[0][0], pair[0][1])
-                ray1 = self.get_ray(pair[1][0], pair[1][1])
                 # sort solutions in each ray by decreasing distance (most distant first) from the base anchor
+                edge0 = self.get_ray(pair[0][0], pair[0][1])
+                edge0.sortSol(base0)
+                edge0.info()
+                edge1 = self.get_ray(pair[1][0], pair[1][1])
+                edge1.sortSol(base0)
+                edge1.info()
+                pass
+                nSol0 = len(edge0.idSorted2)
+                nSol1 = len(edge1.idSorted2)
+                nSkip = abs(nSol0 - nSol1)
+                skip0 = nSol0 > nSol1
+                skip1 = nSol0 < nSol1
+                print(f'Base-rays: {nSol0 = }, {nSol1 = }, skipping {nSkip} sols in {skip0 = }, {skip1 = } closest to the base')
+                ind0 = edge0.idSorted2
+                ind1 = edge1.idSorted2
+                if nSkip == 0:      # skip the ends (the edge already processed), indices sorted descending
+                    i0 = 1
+                    i1 = 1
+                    pass
+                elif skip0:     # edge0 longer, start with the end of edge1
+                    i0 = 1
+                    i1 = 0      # take the edge1's end (the most distant from the base)
+                    nSkip -= 1
+                    pass
+                elif skip1:   # edge1 longer, start with the end of edge0
+                    i0 = 0
+                    i1 = 1
+                    nSkip -= 1
+                    pass
+                else:
+                    raise Exception(f'Grid::mkRays1(): inconsistency: {nSol0 = }, {nSol1 = } {skip0 = }, {skip1 = }')
+                while(1):  # ignore first and last sol
+                    an0 = ind0[i0]
+                    an1 = ind1[i1]
+                    if an0 == base0:
+                        if an0 == an1:
+                            break
+                        pass
+                        raise Exception(f'Grid::mkRays1(): inconsistency: {an0 = }, {an1 = } {base0 = }, '
+                                        f'{i0 = }, {i1 = },\n{ind0 = }, {ind1 = }')
+                    pass
+                    nRay = self.aRay(self, edgeSeq, an0, an1)
+                    print(f'Ray[{edgeSeq = }]: {an0 = }, {an1 = }')
+                    nRay.info()
+                    self.rays1.append(nRay)
+                    edgeSeq += 1
+                    if nSkip == 0:  # advance both indices
+                        i0 += 1
+                        i1 += 1
+                        pass
+                    elif skip0:  # advance only i0
+                        i0 += 1
+                        nSkip -= 1
+                        pass
+                    elif skip1:  # advance only i1
+                        i1 += 1
+                        nSkip -= 1
+                        pass
+                    else:
+                        raise Exception(
+                            f'Grid::mkRays1(): inconsistency: {nSol0 = }, {nSol1 = } {skip0 = }, {skip1 = }, {nSkip = }')
+                    assert i0 < len(ind0), f'Grid::mkRays1(): index {i0} out of range for ind0 {ind0}'
+                    assert i1 < len(ind1), f'Grid::mkRays1(): index {i1} out of range for ind1 {ind1}'
+                    pass
                 pass
                 pass
                 pass
-            pass
+                '''
+                if i > 1:
+                    print(f'\nTest break after two triangles processed.')
+                    break
+                '''
+                pass
+            # loop on triangles done
+            self.rays = self.rays1
         else:       # old code below; works for only one triangle
             idBase = self.corners.s_corners[0]  # take sol_id of the first corner
             r0 = None
