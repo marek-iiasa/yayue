@@ -1,6 +1,10 @@
+# .gitignore might differ between users/computers
+# 
+# .giignore local for MM
 Notes/
 Notes.txt
 Readme.txt
+plotly.min.js
 Bak*/
 pyBak/
 Example/*.dll
@@ -10,11 +14,14 @@ wdir/anaTst/Results/
 wdirB*
 pytst/
 docs/source/Bak/
-xtst/
+xejor25/
+xejor26/
 ZZ/
 # ana_*/
 # anaEx/
 # anaTst/Results/
 # anaTst/pay*
 
+# emd end MM's local version
 
+# add here your local .gitignore

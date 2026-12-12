@@ -8,6 +8,7 @@ from .ctr_mca import CtrMca
 from .payoff import PayOff
 from .report import Report  # organize the results of each iteration into reports
 from .corners import Corners
+from .corners import Triangle
 # from .crit import Crit, CrPref
 from .par_repr import ParRep
 from .neigh import Neigh
@@ -22,6 +23,16 @@ class WrkFlow:   # payoff table: try to download, set A/R for computing, update 
         self.mc = CtrMca(self)   # initialize criteria
         self.verb = self.mc.verb
         self.payoff = PayOff(self.mc)   # initialiaze PayOff table
+        self.corners = self.mc.opt('corners', 1)   # 1: only selfish; 2: second set
+        self.triangle = None
+        self.parCube = self.mc.opt('cubes', 1)   # if True, then compute corners of the Pareto set
+        self.is_grid = self.mc.opt('grid', False)
+        self.is_trian = self.mc.opt('triang', False)
+        self.is_mcube = self.mc.opt('mCube', False)
+        if self.parCube == 'parent':
+            self.parCube = True
+        else:
+            self.parCube = False
         # self.rep = None  # Report ctor
         self.rep = Report(self, m1)  # Report ctor
         self.par_rep = None    # ParRep object, currently always used (not only, if is_par_rep == True)
@@ -37,7 +48,7 @@ class WrkFlow:   # payoff table: try to download, set A/R for computing, update 
             # self.rep = Report(self, m1)  # Report ctor
             self.mc.scale()  # (re)define scales for criteria values
             self.par_rep = ParRep(self)  # ParRep object, currently always used (not only, if is_par_rep == True)
-            self.corner = Corners(self.mc)  # initialize corners of the Pareto set
+            self.corner = Corners(self)  # initialize corners of the Pareto set
             self.cur_stage = 2      # PayOff table uploaded, start with corners of the PF
         else:
             self.cur_stage = 1      # start with computing PayOff table
@@ -135,6 +146,7 @@ class WrkFlow:   # payoff table: try to download, set A/R for computing, update 
                 #     print(f'corner {i}, sol_id {upd_s_corner[i]}:  ({cor})')
                 # print(f'Switch to computing Pareto-front representation based on cuboids. ===============================')
 
+                self.triangle = Triangle(self.corner)  # initialize triangle of the Pareto set
                 if self.cfg.get('neutral') is True:
                     next_stage = 3
                 else:
@@ -154,7 +166,7 @@ class WrkFlow:   # payoff table: try to download, set A/R for computing, update 
                 # else:
                 #     raise Exception(f'WrkFlow::itr_sol() - duplicated Neigh-object initialization.')
                 pass
-            elif self.mc.opt('grid', False):
+            elif self.mc.opt('grid', True):
                 if self.par_rep.grid is None:
                     self.par_rep.grid = Grid(self) # initialize with corners and neutral sol.
                 # else:
@@ -164,7 +176,7 @@ class WrkFlow:   # payoff table: try to download, set A/R for computing, update 
         elif self.cur_stage == 5:     # reset (after Nadir update)
             print('\nINFO: PayOff table updated; restarting the Pareto-set representation. ---------------------------')
             self.mc.scale()  # (re)define scales for criteria values
-            self.corner = Corners(self.mc)  # initialize corners of the Pareto set
+            self.corner = Corners(self)  # initialize corners of the Pareto set
             self.par_rep = ParRep(self)  # ParRep object, currently always used (not only, if is_par_rep == True)
             next_stage = 2
             # raise Exception(f'WrkFlow::itr_sol() not implemented yet for stage: {self.cur_stage}.')
@@ -185,7 +197,7 @@ class WrkFlow:   # payoff table: try to download, set A/R for computing, update 
             # self.rep = Report(self, m1)  # Report ctor
             self.mc.scale()  # (re)define scales for criteria values
             self.par_rep = ParRep(self)  # ParRep object, currently always used (not only, if is_par_rep == True)
-            self.corner = Corners(self.mc)  # initialize corners of the Pareto set
+            self.corner = Corners(self)  # initialize corners of the Pareto set
             next_stage = 2  # PayOff table uploaded, start with corners of the PF
             self.payoff.prnPayOff()     # print to stdout and save to the file
         # EXPAND: the checks below only in stage 4 (in stage 7 the expansion decides itself when to finish)
